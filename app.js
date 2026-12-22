@@ -9,7 +9,7 @@ const CKEY = NS + '.cache.v2';
 const CLKEY = NS + '.colecao.v1';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
-const VERSAO = '17 · 22/12/2026';
+const VERSAO = '18 · 22/12/2026';
 (() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
@@ -792,6 +792,35 @@ function cartaoCapturas() {
   return `<div class="card ppedido"><h3>📥 Capturas recebidas: ${capturas.length}</h3><p class="nota">${resumo}. Elas entram na lista abaixo para você conferir antes de importar.</p>${aviso}
     <div class="acoes"><button class="btn pri" id="capusar">Trazer para a lista</button><button class="btn" id="caplimpar">Descartar capturas</button></div></div>`;
 }
+let coletando = false;
+let ultimaColeta = null;
+// Pede à função "coletar" (no Supabase) que leia Pacheco, Indiana e Santa Lúcia e ponha os preços na fila
+async function coletarLojas() {
+  if (DEMO || !sessao || papel !== 'chave' || coletando) return;
+  coletando = true; render();
+  try {
+    if (sessao.expires_at - Date.now() / 1000 < 60) await renovar();
+    const r = await chamar(`${CFG.url}/functions/v1/coletar`, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + sessao.access_token, 'Content-Type': 'application/json' }, body: '{}' });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404) throw new Error('A coleta automática ainda não está instalada no seu Supabase.');
+    if (r.status === 403) throw new Error('Só o usuário chave pode atualizar os preços das lojas.');
+    if (!r.ok || !j.ok) throw new Error('A coleta automática não respondeu. Tente de novo em alguns minutos.');
+    ultimaColeta = { em: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), enviados: j.enviados || 0, sem: j.sem_estoque || [], falhas: j.falhas || [] };
+    capPend = true; filaBusy = false;
+    await buscarFila();
+    avisar(`Coleta pronta: ${ultimaColeta.enviados} preço(s) na lista para conferir.` + (ultimaColeta.falhas.length ? ` ${ultimaColeta.falhas.length} item(ns) com falha.` : ''), ultimaColeta.falhas.length > 0);
+  } catch (e) { avisar(e.message, true); }
+  finally { coletando = false; render(); }
+}
+function cartaoColeta() {
+  if (DEMO) return `<div class="card"><h3>🔄 Atualizar preços das lojas</h3><p class="nota">Na versão completa, um botão consulta Pacheco, Indiana e Santa Lúcia e traz os preços para conferência. Não está disponível na demonstração.</p></div>`;
+  const u = ultimaColeta;
+  const lista = (t, a) => a.length ? `<details><summary>${t} (${a.length})</summary><ul class="nota">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '';
+  const res = u ? `<p class="nota"><strong>Última coleta (${u.em}):</strong> ${u.enviados} preço(s) trazidos para conferência.</p>${lista('Sem estoque (não enviados)', u.sem)}${lista('Com falha', u.falhas)}` : '';
+  return `<div class="card"><h3>🔄 Atualizar preços das lojas</h3>
+    <p class="nota">Consulta agora a <strong>Pacheco, a Indiana e a Santa Lúcia</strong> (preço de 1 caixa, sem promoções "leve mais") e coloca os preços na lista abaixo para você conferir antes de importar. Drogasil e Pague Menos continuam pelo favorito.</p>
+    <div class="acoes"><button class="btn pri" id="coletar" ${coletando ? 'disabled' : ''}>${coletando ? 'Consultando as lojas… (pode levar 1 minuto)' : 'Atualizar agora'}</button></div>${res}</div>`;
+}
 function cartaoFavorito() {
   if (DEMO) return `<details class="card"><summary style="padding:.8rem 1rem"><strong>📌 Capturar preço da Drogasil e da Pague Menos (favorito)</strong></summary><div class="corpo" style="padding:0 1rem 1rem"><p class="nota">O favorito não está disponível na demonstração. No app de verdade, ele envia o preço da loja direto para esta tela.</p></div></details>`;
   const botao = tokenCap
@@ -821,7 +850,7 @@ function telaImportar() {
       <div class="acoes"><button class="btn pri" id="iimportar" ${ok.length ? '' : 'disabled'}>Importar ${ok.length} preço${ok.length === 1 ? '' : 's'}</button></div>`;
   }
   return `<h2>Importar preços</h2>
-    ${cartaoCapturas()}${cartaoFavorito()}
+    ${cartaoColeta()}${cartaoCapturas()}${cartaoFavorito()}
     <p class="nota">Cole uma linha por preço, com as colunas separadas por ponto e vírgula (ou copie direto de uma planilha):<br><code>loja; produto; ${esc(colVar().toLowerCase())}; qtd; preço; promo-qtd; promo-preço-cada</code><br>As duas últimas são opcionais. Use <code>sem estoque</code> no lugar do preço quando faltar. A loja e o ${esc(P().produto)} precisam já estar cadastrados. A quantidade é a da embalagem, na unidade do item (por exemplo, 0,9 para 0,9 L).</p>
     <div class="campo"><label for="itxt">Lista de preços</label><textarea id="itxt" rows="8" placeholder="${esc(P().exLista).replace(/\n/g, '&#10;')}">${esc(imp.texto)}</textarea></div>
     <div class="campo"><label for="ifonte">Origem dos preços</label><select id="ifonte"><option value="site" ${imp.fonte === 'site' ? 'selected' : ''}>Site da loja</option><option value="manual" ${imp.fonte === 'manual' ? 'selected' : ''}>Digitação / loja física</option></select></div>
@@ -1105,6 +1134,7 @@ function ligar() {
   const ii = el('#iimportar'); if (ii) ii.onclick = salvarImportacao;
   const cu = el('#capusar'); if (cu) cu.onclick = () => { usarCapturas(); render(); };
   const cl = el('#caplimpar'); if (cl) cl.onclick = () => { limparCapturas(); render(); };
+  const co = el('#coletar'); if (co) co.onclick = coletarLojas;
   const fn = el('#favnovo'); if (fn) fn.onclick = async () => { if (!confirm('Gerar um novo código? O favorito atual deixa de funcionar e você precisará instalar o novo.')) return; await carregarToken(true); avisar(tokenCap ? 'Novo código gerado. Instale o favorito de novo.' : 'Não foi possível gerar o código.', !tokenCap); };
   const fl = el('#favlink'); if (fl) fl.addEventListener('click', e => { e.preventDefault(); avisar('Arraste este botão para a barra de favoritos, não clique nele aqui.', true); });
 
