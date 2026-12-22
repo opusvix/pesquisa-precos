@@ -59,7 +59,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
 </head>
 <body>
 <header class="capa"><div class="in">
-  <div class="sel">Manual de uso · versão 13 · 14/12/2026</div>
+  <div class="sel">Manual de uso · versão 14 · 22/12/2026</div>
   <h1>Pesquisa de Preços</h1>
   <p>Descubra, para cada produto, qual loja está com o menor preço, comparando sempre o <strong>preço por unidade</strong> (por comprimido, quilo, litro, metro ou peça, conforme o tipo de produto). Este manual explica cada tela, com imagens da versão de demonstração.</p>
   <div class="botoes"><a class="pri" href="../demo/">Testar a demonstração</a><a href="../">Abrir o app (com login)</a><a href="https://github.com/opusvix/pesquisa-precos">Código no GitHub</a></div>
@@ -228,6 +228,16 @@ Uma empresa cria a coleção <em>Papelaria</em> do tipo <em>Personalizado</em>, 
 </section>
 
 <section id="lancar">
+<h3>Pedido de pesquisa</h3>
+<p>Para atualizar os preços sem digitar a lista na mão, use o cartão <strong>Pedido de pesquisa</strong> no topo da tela:</p>
+<figure><img src="img/pedido.webp" width="1000" height="800" alt="Cartão Pedido de pesquisa com campos para produto novo e CEP e o texto do pedido gerado" loading="lazy"><figcaption>O pedido reúne o que está marcado e os produtos novos que você digitou.</figcaption></figure>
+<ol>
+<li>Toque em <em>Marcar os com mais de 30 dias</em>. O app seleciona tudo o que está vencendo ou sem preço.</li>
+<li>Se precisar de um produto que ainda não existe no app, digite-o em <em>Adicionar produto novo</em> (um por linha: nome, dosagem, quantidade). O CEP é opcional e fica guardado neste aparelho.</li>
+<li>Toque em <em>Copiar pedido</em> e cole o texto na conversa com o Claude, que pesquisa nas lojas e devolve o arquivo para a tela <strong>Importar</strong>.</li>
+<li>Confira a prévia na tela Importar (atenção aos avisos de variação acima de 30%) e grave.</li>
+</ol>
+<p class="nota">O app não consulta os sites das lojas sozinho: a pesquisa é feita pelo Claude e você confere antes de gravar. Pode ser repetida a qualquer momento.</p>
 <h2>8. Lançar</h2>
 <p>Use quando você olhou os preços em <strong>uma loja</strong> e quer registrá-los, digitando à mão.</p>
 <figure><img src="img/lancar.webp" width="1000" height="1250" alt="Tela Lançar com a loja escolhida, campos de preço preenchidos e uma linha marcada como sem estoque" loading="lazy"><figcaption>Lançar: escolha a loja e preencha só o que conferiu.</figcaption></figure>
@@ -323,6 +333,6 @@ Saúde Mais;Tensol;10;60;sem estoque</pre>
 
 </main>
 </div>
-<footer>Manual do app Pesquisa de Preços, versão 13. Todos os nomes de produtos, lojas e preços das imagens são fictícios e existem só na demonstração. Um projeto da ESG Serviços Técnicos.</footer>
+<footer>Manual do app Pesquisa de Preços, versão 14. Todos os nomes de produtos, lojas e preços das imagens são fictícios e existem só na demonstração. Um projeto da ESG Serviços Técnicos.</footer>
 </body>
 </html>
