@@ -9,7 +9,7 @@ const CKEY = NS + '.cache.v2';
 const CLKEY = NS + '.colecao.v1';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
-const VERSAO = '14 · 22/12/2026';
+const VERSAO = '15 · 22/12/2026';
 (() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
@@ -692,6 +692,70 @@ function interpretarImportacao(texto) {
   }
   return out;
 }
+
+// ---- Captura de preço pelo favorito (Drogasil e Pague Menos) ----
+const CAPKEY = NS + '.cap.v1';
+const FAV_CODE = "(function () { var APP = '__APP__'; try { var host = location.hostname; var loja = /(^|\\.)drogasil\\.com\\.br$/.test(host) ? 'Drogasil' : /(^|\\.)paguemenos\\.com\\.br$/.test(host) ? 'Pague Menos' : null; if (!loja) { alert('Abra a página de um produto da Drogasil ou da Pague Menos e clique de novo.'); return; } var h1 = document.querySelector('h1'); var titulo = (h1 ? h1.innerText : document.title).replace(/\\s+/g, ' ').trim(); var dinheiro = function (s) { var m = String(s).replace(/\\s+/g, ' ').match(/R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})/); return m ? parseFloat(m[1].replace(/\\./g, '').replace(',', '.')) : null; }; var preco = null; if (loja === 'Pague Menos') { var ld = document.querySelectorAll('script[type=\"application/ld+json\"]'); for (var i = 0; i < ld.length && preco == null; i++) { try { var j = JSON.parse(ld[i].textContent); var lista = Array.isArray(j) ? j : [j]; for (var k = 0; k < lista.length; k++) { var x = lista[k]; if (x && x['@type'] === 'Product' && x.offers) { var o = x.offers; var p = o.lowPrice || o.price || (o.offers && o.offers[0] && o.offers[0].price); if (p) { preco = parseFloat(p); break; } } } } catch (e) {  } } } else { var hs = document.querySelectorAll('h2'); for (var n = 0; n < hs.length && preco == null; n++) { if (!hs[n].offsetParent || !/R\\$\\s*\\d/.test(hs[n].textContent)) continue; var anc = hs[n].parentElement, ctx = ''; for (var d = 0; d < 4 && anc; d++) { ctx = anc.innerText || ''; anc = anc.parentElement; } if (/Oferta Drogasil/i.test(ctx) && !/Leve\\s*\\+\\s*Pague/i.test(ctx)) preco = dinheiro(hs[n].textContent); } } if (!(preco > 0)) { alert('Não encontrei o preço nesta página. Confira se é a página de um produto. Se ele estiver sem estoque, lance na tela Importar com \"sem estoque\".'); return; } var corpo = document.body.innerText || ''; var q = null, v = null, m; m = corpo.match(/leve\\s*(\\d+)\\s*(?:e\\s*)?pague\\s*R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*cada/i); if (!m) m = corpo.match(/a partir de\\s*(\\d+)\\s*unidades?,?\\s*pague\\s*R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*cada/i); if (m) { q = parseInt(m[1], 10); v = dinheiro('R$ ' + m[2]); } var cabeca = (document.body.innerText || '').slice(0, 4000); var cm = cabeca.match(/\\b\\d{5}-\\d{3}\\b/); var carga = { l: loja, t: titulo, p: preco, q: q, v: v, c: cm ? cm[0] : null, u: location.origin + location.pathname }; var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(carga)))); window.open(APP + '#captura=' + encodeURIComponent(b64), 'pesqprecos'); } catch (e) { alert('Não foi possível capturar: ' + e.message); } })();";
+const favUrl = () => 'javascript:' + encodeURIComponent(FAV_CODE.replace('__APP__', location.origin + location.pathname.replace(/[^/]*$/, '')));
+let capturas = lerJSON(CAPKEY) || [];
+let capNova = false;
+function receberCaptura() {
+  const b = new URLSearchParams(location.hash.replace(/^#/, '')).get('captura');
+  if (!b) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const c = JSON.parse(decodeURIComponent(escape(atob(b))));
+    if (!c || !c.l || !c.t || !(Number(c.p) > 0) || Number(c.p) > 100000) return false;
+    const reg = { l: String(c.l).slice(0, 40), t: String(c.t).slice(0, 200), p: Number(c.p), q: c.q ? Number(c.q) : null, v: c.v ? Number(c.v) : null, c: c.c ? String(c.c).slice(0, 9) : null, u: c.u ? String(c.u).slice(0, 200) : '', em: new Date().toISOString() };
+    capturas = capturas.filter(x => !(x.l === reg.l && norm(x.t) === norm(reg.t)));
+    capturas.push(reg);
+    gravarJSON(CAPKEY, capturas); capNova = true;
+    return true;
+  } catch (e) { return false; }
+}
+function itemDaCaptura(c) {
+  const t = norm(c.t);
+  const tok = (n, s) => new RegExp('(^|[^0-9.,])' + String(n).replace('.', '[.,]') + '(?![0-9])').test(s);
+  const dose = i => { const m = norm(i.dosagem).match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace(',', '.') : ''; };
+  const cand = dados.itens.filter(i => i.nome && t.includes(norm(i.nome)) && (!dose(i) || tok(dose(i), t)) && tok(i.qtd, t));
+  cand.sort((a, b) => b.nome.length - a.nome.length);
+  return cand[0] || null;
+}
+const fmtVirg = n => Number(n).toFixed(2).replace('.', ',');
+function linhasDasCapturas() {
+  return capturas.map(c => {
+    const it = itemDaCaptura(c);
+    const cols = it ? [c.l, it.nome, it.dosagem, String(it.qtd).replace('.', ','), fmtVirg(c.p)] : [c.l, c.t.replace(/;/g, ','), '', '', fmtVirg(c.p)];
+    if (c.q && c.v) cols.push(c.q, fmtVirg(c.v));
+    return cols.join(';');
+  });
+}
+function usarCapturas() {
+  if (!capturas.length) return;
+  const ja = new Set(imp.texto.split(/\r?\n/).map(s => s.trim()));
+  const novas = linhasDasCapturas().filter(l => !ja.has(l));
+  imp.texto = [imp.texto.trim(), ...novas].filter(Boolean).join('\n');
+  imp.fonte = 'site'; imp.linhas = interpretarImportacao(imp.texto); capNova = false;
+}
+function limparCapturas() { capturas = []; gravarJSON(CAPKEY, null); capNova = false; }
+function cartaoCapturas() {
+  if (!capturas.length) return '';
+  const porLoja = {}; capturas.forEach(c => { porLoja[c.l] = (porLoja[c.l] || 0) + 1; });
+  const resumo = Object.entries(porLoja).map(([l, n]) => `${esc(l)}: ${n}`).join(' · ');
+  const ceps = [...new Set(capturas.map(c => c.c).filter(Boolean))];
+  const esperado = (pesqCep || '').replace(/\D/g, '');
+  const dif = esperado ? ceps.filter(c => c.replace(/\D/g, '') !== esperado) : [];
+  const aviso = dif.length ? `<p class="aviso">⚠ O CEP lido na página (${esc(dif.join(', '))}) é diferente do CEP da pesquisa (${esc(pesqCep)}). O preço pode variar com o CEP.</p>` : ceps.length ? `<p class="nota">CEP lido nas páginas: ${esc(ceps.join(', '))}.</p>` : '';
+  return `<div class="card ppedido"><h3>📥 Capturas recebidas: ${capturas.length}</h3><p class="nota">${resumo}. Elas entram na lista abaixo para você conferir antes de importar.</p>${aviso}
+    <div class="acoes"><button class="btn pri" id="capusar">Trazer para a lista</button><button class="btn" id="caplimpar">Descartar capturas</button></div></div>`;
+}
+function cartaoFavorito() {
+  return `<details class="card"><summary style="padding:.8rem 1rem"><strong>📌 Capturar preço da Drogasil e da Pague Menos (favorito)</strong></summary><div class="corpo" style="padding:0 1rem 1rem">
+    <p class="nota"><strong>Instalar uma vez:</strong> mostre a barra de favoritos do navegador (no Chrome: Ctrl+Shift+B) e arraste o botão abaixo para ela.</p>
+    <p><a class="btn pri" id="favlink" href="${favUrl()}" draggable="true">📌 Capturar preço</a></p>
+    <p class="nota"><strong>Usar:</strong> abra a página de um produto no site da loja (com o seu CEP já escolhido) e clique no favorito. O preço e a promoção "Leve 2" aparecem aqui para você conferir. Cada tamanho (30, 60, 90) é uma página.</p>
+    <p class="nota">O favorito só lê o que a página mostra para você. Ele não guarda senha nem acessa seus dados. Os produtos precisam estar cadastrados aqui com o mesmo nome, dosagem e quantidade.</p></div></details>`;
+}
 function telaImportar() {
   let previa = '';
   if (imp.linhas) {
@@ -709,6 +773,7 @@ function telaImportar() {
       <div class="acoes"><button class="btn pri" id="iimportar" ${ok.length ? '' : 'disabled'}>Importar ${ok.length} preço${ok.length === 1 ? '' : 's'}</button></div>`;
   }
   return `<h2>Importar preços</h2>
+    ${cartaoCapturas()}${cartaoFavorito()}
     <p class="nota">Cole uma linha por preço, com as colunas separadas por ponto e vírgula (ou copie direto de uma planilha):<br><code>loja; produto; ${esc(colVar().toLowerCase())}; qtd; preço; promo-qtd; promo-preço-cada</code><br>As duas últimas são opcionais. Use <code>sem estoque</code> no lugar do preço quando faltar. A loja e o ${esc(P().produto)} precisam já estar cadastrados. A quantidade é a da embalagem, na unidade do item (por exemplo, 0,9 para 0,9 L).</p>
     <div class="campo"><label for="itxt">Lista de preços</label><textarea id="itxt" rows="8" placeholder="${esc(P().exLista).replace(/\n/g, '&#10;')}">${esc(imp.texto)}</textarea></div>
     <div class="campo"><label for="ifonte">Origem dos preços</label><select id="ifonte"><option value="site" ${imp.fonte === 'site' ? 'selected' : ''}>Site da loja</option><option value="manual" ${imp.fonte === 'manual' ? 'selected' : ''}>Digitação / loja física</option></select></div>
@@ -720,7 +785,7 @@ async function salvarImportacao() {
   const corpo = ok.map(L => ({ item_id: L.item.id, loja_id: L.loja.id, valor: L.valor, status: L.status, qtd_promo: L.qp || null, valor_promo: L.vp || null, fonte: imp.fonte, lancado_por: sessao.user.id }));
   const b = $('#iimportar'); b.disabled = true; b.textContent = 'Importando…';
   const feito = await acao(() => rest('POST', 'precos', { corpo }), `${corpo.length} preço${corpo.length === 1 ? '' : 's'} importado${corpo.length === 1 ? '' : 's'}.`);
-  if (feito) { imp = { texto: '', linhas: null, fonte: imp.fonte }; view = 'comparador'; await carregar(); }
+  if (feito) { imp = { texto: '', linhas: null, fonte: imp.fonte }; limparCapturas(); view = 'comparador'; await carregar(); }
   else { b.disabled = false; b.textContent = `Importar ${ok.length} preços`; }
 }
 
@@ -853,6 +918,7 @@ function render() {
   if (offline) faixa.textContent = `Sem conexão: mostrando os dados de ${new Date(offline).toLocaleString('pt-BR')}. Lançamentos precisam de internet.`;
   if (carregando && !papel) { abas.innerHTML = ''; app.innerHTML = '<div class="vazio">Carregando…</div>'; ligar(); return; }
   if (!papel) { abas.innerHTML = ''; app.innerHTML = telaSemAcesso(); ligar(); return; }
+  if (capNova && papel === 'chave' && capturas.length) { view = 'importar'; usarCapturas(); }
   const disp = abasDisponiveis();
   if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
@@ -988,6 +1054,9 @@ function ligar() {
   const if_ = el('#ifonte'); if (if_) if_.addEventListener('change', e => { imp.fonte = e.target.value; });
   const il = el('#iler'); if (il) il.onclick = () => { imp.linhas = imp.texto.trim() ? interpretarImportacao(imp.texto) : null; if (!imp.linhas) avisar('Cole a lista de preços primeiro.', true); render(); };
   const ii = el('#iimportar'); if (ii) ii.onclick = salvarImportacao;
+  const cu = el('#capusar'); if (cu) cu.onclick = () => { usarCapturas(); render(); };
+  const cl = el('#caplimpar'); if (cl) cl.onclick = () => { limparCapturas(); render(); };
+  const fl = el('#favlink'); if (fl) fl.addEventListener('click', e => { e.preventDefault(); avisar('Arraste este botão para a barra de favoritos, não clique nele aqui.', true); });
 
   /* grupos */
   const novo = el('#gnovo'); if (novo) novo.onclick = () => { edicao = { id: null, nome: '', keys: new Set() }; render(); };
@@ -1140,6 +1209,8 @@ $('#abas').addEventListener('click', e => {
 if (!DEMO && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 window.addEventListener('online', () => { if (sessao && offline) carregar(); });
+window.addEventListener('hashchange', () => { if (receberCaptura() && sessao) render(); });
+receberCaptura();
 (async () => {
   try { if (await tratarRetornoRecuperacao()) { render(); carregar(); return; } } catch (e) { gravarSessao(null); msgLogin = e.message; }
   if (sessao) { const c = lerJSON(CKEY); if (c && c.uid === sessao.user.id) { aplicar(c); } carregar(); } else render();
