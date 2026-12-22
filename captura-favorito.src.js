@@ -33,7 +33,13 @@
         if (!hs[n].offsetParent || !/R\$\s*\d/.test(hs[n].textContent)) continue;
         var anc = hs[n].parentElement, ctx = '';
         for (var d = 0; d < 4 && anc; d++) { ctx = anc.innerText || ''; anc = anc.parentElement; }
-        if (/Oferta Drogasil/i.test(ctx) && !/Leve\s*\+\s*Pague/i.test(ctx)) preco = dinheiro(hs[n].textContent);
+        /* O preço atual é o primeiro h2 com R$ fora do bloco de promoção por quantidade
+           ("Leve + Pague", "A partir de N unidades"). Algumas páginas trazem o rótulo
+           "Oferta Drogasil" e outras não (só "R$ lista / 18% / R$ atual"). */
+        if (!/Leve\s*\+\s*Pague|a partir de\s*\d+\s*unidades?|pague\s*R\$/i.test(ctx)) {
+          var pv = dinheiro(hs[n].textContent);
+          if (pv > 0) preco = pv;
+        }
       }
     }
     if (!(preco > 0)) { alert('Não encontrei o preço nesta página. Confira se é a página de um produto. Se ele estiver sem estoque, lance na tela Importar com "sem estoque".'); return; }
