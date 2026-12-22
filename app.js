@@ -9,7 +9,7 @@ const CKEY = NS + '.cache.v2';
 const CLKEY = NS + '.colecao.v1';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
-const VERSAO = '16 · 22/12/2026';
+const VERSAO = '17 · 22/12/2026';
 (() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
@@ -266,6 +266,7 @@ async function carregar() {
     else avisar(e.message, true);
   }
   carregando = false; render();
+  if (papel === 'chave') { if (!tokenCap) carregarToken(false); buscarFila(); }
 }
 
 /* ---------- utilidades de comparação ---------- */
@@ -695,8 +696,13 @@ function interpretarImportacao(texto) {
 
 // ---- Captura de preço pelo favorito (Drogasil e Pague Menos) ----
 const CAPKEY = NS + '.cap.v1';
-const FAV_CODE = "(function () { var APP = '__APP__'; try { var host = location.hostname; var loja = /(^|\\.)drogasil\\.com\\.br$/.test(host) ? 'Drogasil' : /(^|\\.)paguemenos\\.com\\.br$/.test(host) ? 'Pague Menos' : null; if (!loja) { alert('Abra a página de um produto da Drogasil ou da Pague Menos e clique de novo.'); return; } var h1 = document.querySelector('h1'); var titulo = (h1 ? h1.innerText : document.title).replace(/\\s+/g, ' ').trim(); var dinheiro = function (s) { var m = String(s).replace(/\\s+/g, ' ').match(/R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})/); return m ? parseFloat(m[1].replace(/\\./g, '').replace(',', '.')) : null; }; var preco = null; if (loja === 'Pague Menos') { var ld = document.querySelectorAll('script[type=\"application/ld+json\"]'); for (var i = 0; i < ld.length && preco == null; i++) { try { var j = JSON.parse(ld[i].textContent); var lista = Array.isArray(j) ? j : [j]; for (var k = 0; k < lista.length; k++) { var x = lista[k]; if (x && x['@type'] === 'Product' && x.offers) { var o = x.offers; var p = o.lowPrice || o.price || (o.offers && o.offers[0] && o.offers[0].price); if (p) { preco = parseFloat(p); break; } } } } catch (e) {  } } } else { var hs = document.querySelectorAll('h2'); for (var n = 0; n < hs.length && preco == null; n++) { if (!hs[n].offsetParent || !/R\\$\\s*\\d/.test(hs[n].textContent)) continue; var anc = hs[n].parentElement, ctx = ''; for (var d = 0; d < 4 && anc; d++) { ctx = anc.innerText || ''; anc = anc.parentElement; } if (!/Leve\\s*\\+\\s*Pague|a partir de\\s*\\d+\\s*unidades?|pague\\s*R\\$/i.test(ctx)) { var pv = dinheiro(hs[n].textContent); if (pv > 0) preco = pv; } } } if (!(preco > 0)) { alert('Não encontrei o preço nesta página. Confira se é a página de um produto. Se ele estiver sem estoque, lance na tela Importar com \"sem estoque\".'); return; } var corpo = document.body.innerText || ''; var q = null, v = null, m; m = corpo.match(/leve\\s*(\\d+)\\s*(?:e\\s*)?pague\\s*R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*cada/i); if (!m) m = corpo.match(/a partir de\\s*(\\d+)\\s*unidades?,?\\s*pague\\s*R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*cada/i); if (m) { q = parseInt(m[1], 10); v = dinheiro('R$ ' + m[2]); } var cabeca = (document.body.innerText || '').slice(0, 4000); var cm = cabeca.match(/\\b\\d{5}-\\d{3}\\b/); var carga = { l: loja, t: titulo, p: preco, q: q, v: v, c: cm ? cm[0] : null, u: location.origin + location.pathname }; var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(carga)))); window.open(APP + '#captura=' + encodeURIComponent(b64), 'pesqprecos'); } catch (e) { alert('Não foi possível capturar: ' + e.message); } })();";
-const favUrl = () => 'javascript:' + encodeURIComponent(FAV_CODE.replace('__APP__', location.origin + location.pathname.replace(/[^/]*$/, '')));
+const FAV_CODE = "(function () { var APP = '__APP__', SB = '__SB__', KEY = '__KEY__', TOKEN = '__TOKEN__'; function aviso(msg, ok) { try { var velho = document.getElementById('pesqprecos-aviso'); if (velho) velho.remove(); var d = document.createElement('div'); d.id = 'pesqprecos-aviso'; d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;top:16px;right:16px;max-width:360px;z-index:2147483647;padding:12px 16px;border-radius:8px;white-space:pre-line;font:14px/1.45 system-ui,Arial,sans-serif;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35);background:' + (ok ? '#166534' : '#991b1b'); d.textContent = msg; document.body.appendChild(d); setTimeout(function () { if (d.parentNode) d.remove(); }, ok ? 7000 : 10000); } catch (e) { alert(msg); } } try { var host = location.hostname; var loja = /(^|\\.)drogasil\\.com\\.br$/.test(host) ? 'Drogasil' : /(^|\\.)paguemenos\\.com\\.br$/.test(host) ? 'Pague Menos' : null; if (!loja) { aviso('Abra a página de um produto da Drogasil ou da Pague Menos e clique de novo.', false); return; } var h1 = document.querySelector('h1'); var titulo = (h1 ? h1.innerText : document.title).replace(/\\s+/g, ' ').trim(); var dinheiro = function (s) { var m = String(s).replace(/\\s+/g, ' ').match(/R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})/); return m ? parseFloat(m[1].replace(/\\./g, '').replace(',', '.')) : null; }; var brl = function (n) { return 'R$ ' + Number(n).toFixed(2).replace('.', ','); }; var preco = null; if (loja === 'Pague Menos') { var ld = document.querySelectorAll('script[type=\"application/ld+json\"]'); for (var i = 0; i < ld.length && preco == null; i++) { try { var j = JSON.parse(ld[i].textContent); var lista = Array.isArray(j) ? j : [j]; for (var k = 0; k < lista.length; k++) { var x = lista[k]; if (x && x['@type'] === 'Product' && x.offers) { var o = x.offers; var p = o.lowPrice || o.price || (o.offers && o.offers[0] && o.offers[0].price); if (p) { preco = parseFloat(p); break; } } } } catch (e) {  } } } else { var hs = document.querySelectorAll('h2'); for (var n = 0; n < hs.length && preco == null; n++) { if (!hs[n].offsetParent || !/R\\$\\s*\\d/.test(hs[n].textContent)) continue; var anc = hs[n].parentElement, ctx = ''; for (var d = 0; d < 4 && anc; d++) { ctx = anc.innerText || ''; anc = anc.parentElement; } if (!/Leve\\s*\\+\\s*Pague|a partir de\\s*\\d+\\s*unidades?|pague\\s*R\\$/i.test(ctx)) { var pv = dinheiro(hs[n].textContent); if (pv > 0) preco = pv; } } } if (!(preco > 0)) { aviso('Não encontrei o preço nesta página. Confira se é a página de um produto. Se ele estiver sem estoque, lance na tela Importar com \"sem estoque\".', false); return; } var corpo = document.body.innerText || ''; var q = null, v = null, m; m = corpo.match(/leve\\s*(\\d+)\\s*(?:e\\s*)?pague\\s*R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*cada/i); if (!m) m = corpo.match(/a partir de\\s*(\\d+)\\s*unidades?,?\\s*pague\\s*R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*cada/i); if (m) { q = parseInt(m[1], 10); v = dinheiro('R$ ' + m[2]); } var cabeca = (document.body.innerText || '').slice(0, 4000); var cm = cabeca.match(/\\b\\d{5}-\\d{3}\\b/); var carga = { l: loja, t: titulo, p: preco, q: q, v: v, c: cm ? cm[0] : null, u: location.origin + location.pathname }; var resumo = loja + ' · ' + brl(preco) + (q && v ? ' (leve ' + q + ' a ' + brl(v) + ' cada)' : ''); var curto = titulo.length > 70 ? titulo.slice(0, 67) + '…' : titulo; var planoB = function () { aviso('Não consegui enviar direto. Abrindo o app com a captura…', false); var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(carga)))); window.open(APP + '#captura=' + encodeURIComponent(b64), 'pesqprecos'); }; fetch(SB + '/rest/v1/rpc/receber_captura', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json', 'Content-Profile': 'precos' }, body: JSON.stringify({ p_token: TOKEN, p: carga }) }).then(function (r) { return r.json().then(function (j) { return j; }, function () { return {}; }); }).then(function (j) { if (j && j.ok === true) aviso('✔ Capturado: ' + resumo + '\\n' + curto + '\\nNa fila do app: ' + j.fila + '. Abra o app (Importar) para conferir.', true); else if (j && j.erro === 'codigo') aviso('O código deste favorito não vale mais. Apague o favorito e instale de novo pela tela Importar do app.', false); else if (j && j.erro === 'fila_cheia') aviso('A fila do app está cheia (300). Abra o app, confira e descarte as capturas.', false); else if (j && j.erro === 'dados') aviso('O app recusou esta captura (dados inválidos): ' + resumo, false); else planoB(); }).catch(planoB); } catch (e) { aviso('Não foi possível capturar: ' + e.message, false); } })();";
+let tokenCap = null;       // código pessoal do favorito (vem do banco, só para o usuário chave)
+let capPend = false;       // chegaram capturas novas da fila e ainda não foram trazidas para a lista
+let filaBusy = false;
+const favUrl = () => !tokenCap ? '' : 'javascript:' + encodeURIComponent(FAV_CODE
+  .replace('__APP__', () => location.origin + location.pathname.replace(/[^/]*$/, ''))
+  .replace('__SB__', () => CFG.url).replace('__KEY__', () => CFG.key).replace('__TOKEN__', () => tokenCap));
 let capturas = lerJSON(CAPKEY) || [];
 let capNova = false;
 function receberCaptura() {
@@ -737,7 +743,44 @@ function usarCapturas() {
   imp.texto = [imp.texto.trim(), ...novas].filter(Boolean).join('\n');
   imp.fonte = 'site'; imp.linhas = interpretarImportacao(imp.texto); capNova = false;
 }
-function limparCapturas() { capturas = []; gravarJSON(CAPKEY, null); capNova = false; }
+function limparCapturas() {
+  const ids = capturas.map(c => c.id).filter(Boolean);
+  capturas = []; gravarJSON(CAPKEY, null); capNova = false; capPend = false;
+  if (ids.length && !DEMO && sessao) rest('DELETE', 'capturas', { query: `?id=in.${lista(ids)}` }).catch(() => {});
+}
+async function carregarToken(novo) {
+  if (DEMO || !sessao || papel !== 'chave') return;
+  try { tokenCap = await rest('POST', 'rpc/token_captura', { corpo: { p_novo: !!novo } }); } catch (e) { tokenCap = null; }
+  if (view === 'importar') render();
+}
+// Lê a fila de capturas que o favorito enviou ao banco e junta com a lista local
+async function buscarFila() {
+  if (DEMO || !sessao || papel !== 'chave' || filaBusy) return;
+  filaBusy = true;
+  try {
+    const rows = (await rest('GET', 'capturas', { query: '?select=*&order=criado_em' })) || [];
+    const noBanco = new Set(rows.map(r => r.id));
+    const antes = capturas.length;
+    capturas = capturas.filter(c => !c.id || noBanco.has(c.id));   // já consumidas em outro aparelho
+    const conhecidos = new Set(capturas.map(c => c.id).filter(Boolean));
+    const novas = rows.filter(r => !conhecidos.has(r.id));
+    const apagar = [];
+    novas.forEach(r => {
+      const reg = { id: r.id, l: String(r.loja).slice(0, 40), t: String(r.titulo).slice(0, 200), p: Number(r.preco), q: r.promo_qtd ? Number(r.promo_qtd) : null, v: r.promo_valor == null ? null : Number(r.promo_valor), c: r.cep || null, u: r.url ? String(r.url).slice(0, 200) : '', em: r.criado_em };
+      capturas = capturas.filter(x => { const igual = x.l === reg.l && norm(x.t) === norm(reg.t); if (igual && x.id) apagar.push(x.id); return !igual; });
+      capturas.push(reg);
+    });
+    if (!novas.length && capturas.length === antes) return;
+    gravarJSON(CAPKEY, capturas);
+    if (novas.length) {
+      capPend = true;
+      avisar(`${novas.length} captura${novas.length > 1 ? 's' : ''} nova${novas.length > 1 ? 's' : ''} na tela Importar.`);
+    }
+    if (apagar.length) rest('DELETE', 'capturas', { query: `?id=in.${lista(apagar)}` }).catch(() => {});
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) render();
+  } catch (e) { /* tenta de novo no próximo ciclo */ }
+  finally { filaBusy = false; }
+}
 function cartaoCapturas() {
   if (!capturas.length) return '';
   const porLoja = {}; capturas.forEach(c => { porLoja[c.l] = (porLoja[c.l] || 0) + 1; });
@@ -750,11 +793,16 @@ function cartaoCapturas() {
     <div class="acoes"><button class="btn pri" id="capusar">Trazer para a lista</button><button class="btn" id="caplimpar">Descartar capturas</button></div></div>`;
 }
 function cartaoFavorito() {
+  if (DEMO) return `<details class="card"><summary style="padding:.8rem 1rem"><strong>📌 Capturar preço da Drogasil e da Pague Menos (favorito)</strong></summary><div class="corpo" style="padding:0 1rem 1rem"><p class="nota">O favorito não está disponível na demonstração. No app de verdade, ele envia o preço da loja direto para esta tela.</p></div></details>`;
+  const botao = tokenCap
+    ? `<p><a class="btn pri" id="favlink" href="${favUrl()}" draggable="true">📌 Capturar preço</a></p>`
+    : `<p class="nota">Gerando o código do favorito…</p>`;
   return `<details class="card"><summary style="padding:.8rem 1rem"><strong>📌 Capturar preço da Drogasil e da Pague Menos (favorito)</strong></summary><div class="corpo" style="padding:0 1rem 1rem">
-    <p class="nota"><strong>Instalar uma vez:</strong> mostre a barra de favoritos do navegador (no Chrome: Ctrl+Shift+B) e arraste o botão abaixo para ela.</p>
-    <p><a class="btn pri" id="favlink" href="${favUrl()}" draggable="true">📌 Capturar preço</a></p>
-    <p class="nota"><strong>Usar:</strong> abra a página de um produto no site da loja (com o seu CEP já escolhido) e clique no favorito. O preço e a promoção "Leve 2" aparecem aqui para você conferir. Cada tamanho (30, 60, 90) é uma página.</p>
-    <p class="nota">O favorito só lê o que a página mostra para você. Ele não guarda senha nem acessa seus dados. Os produtos precisam estar cadastrados aqui com o mesmo nome, dosagem e quantidade.</p></div></details>`;
+    <p class="nota"><strong>Instalar uma vez:</strong> mostre a barra de favoritos do navegador (no Chrome: Ctrl+Shift+B) e arraste o botão abaixo para ela. Se já havia um favorito "Capturar preço" mais antigo, apague-o antes.</p>
+    ${botao}
+    <p class="nota"><strong>Usar:</strong> abra a página de um produto no site da loja (com o seu CEP já escolhido) e clique no favorito. Um aviso verde aparece na própria loja e a captura vai para a fila deste app, sem abrir outra aba. Aqui, a aba Importar mostra o número de capturas e você confere antes de salvar. Cada tamanho (30, 60, 90) é uma página.</p>
+    <p class="nota">O favorito só lê o que a página mostra para você e envia o preço ao seu banco, com um código pessoal que só permite <em>adicionar à fila de conferência</em>: ele não lê nem altera seus preços. Os produtos precisam estar cadastrados aqui com o mesmo nome, dosagem e quantidade.</p>
+    <p class="nota">Perdeu o computador ou compartilhou o favorito sem querer? <button class="btn" id="favnovo" type="button">Gerar novo código</button> O favorito antigo para de funcionar e você instala o novo.</p></div></details>`;
 }
 function telaImportar() {
   let previa = '';
@@ -900,7 +948,7 @@ function telaSemAcesso() {
 /* ---------- renderização ---------- */
 function abasDisponiveis() {
   const a = [['comparador', 'Comparador'], ['painel', 'Painel'], ['pesquisar', 'Pesquisar'], ['lancar', 'Lançar']];
-  if (papel === 'chave') a.push(['importar', 'Importar'], ['grupos', 'Grupos'], ['cadastros', 'Cadastros']);
+  if (papel === 'chave') a.push(['importar', 'Importar' + (capturas.length ? ` (${capturas.length})` : '')], ['grupos', 'Grupos'], ['cadastros', 'Cadastros']);
   return a;
 }
 function render() {
@@ -919,6 +967,7 @@ function render() {
   if (carregando && !papel) { abas.innerHTML = ''; app.innerHTML = '<div class="vazio">Carregando…</div>'; ligar(); return; }
   if (!papel) { abas.innerHTML = ''; app.innerHTML = telaSemAcesso(); ligar(); return; }
   if (capNova && papel === 'chave' && capturas.length) { view = 'importar'; usarCapturas(); }
+  if (capPend && view === 'importar' && papel === 'chave' && capturas.length) { usarCapturas(); capPend = false; }
   const disp = abasDisponiveis();
   if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
@@ -1056,6 +1105,7 @@ function ligar() {
   const ii = el('#iimportar'); if (ii) ii.onclick = salvarImportacao;
   const cu = el('#capusar'); if (cu) cu.onclick = () => { usarCapturas(); render(); };
   const cl = el('#caplimpar'); if (cl) cl.onclick = () => { limparCapturas(); render(); };
+  const fn = el('#favnovo'); if (fn) fn.onclick = async () => { if (!confirm('Gerar um novo código? O favorito atual deixa de funcionar e você precisará instalar o novo.')) return; await carregarToken(true); avisar(tokenCap ? 'Novo código gerado. Instale o favorito de novo.' : 'Não foi possível gerar o código.', !tokenCap); };
   const fl = el('#favlink'); if (fl) fl.addEventListener('click', e => { e.preventDefault(); avisar('Arraste este botão para a barra de favoritos, não clique nele aqui.', true); });
 
   /* grupos */
@@ -1210,6 +1260,9 @@ if (!DEMO && 'serviceWorker' in navigator && location.protocol.startsWith('http'
 
 window.addEventListener('online', () => { if (sessao && offline) carregar(); });
 window.addEventListener('hashchange', () => { if (receberCaptura() && sessao) render(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') buscarFila(); });
+window.addEventListener('focus', () => buscarFila());
+setInterval(() => { if (document.visibilityState === 'visible') buscarFila(); }, 20000);
 receberCaptura();
 (async () => {
   try { if (await tratarRetornoRecuperacao()) { render(); carregar(); return; } } catch (e) { gravarSessao(null); msgLogin = e.message; }

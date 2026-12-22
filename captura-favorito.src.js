@@ -1,15 +1,25 @@
 (function () {
-  var APP = '__APP__';
+  var APP = '__APP__', SB = '__SB__', KEY = '__KEY__', TOKEN = '__TOKEN__';
+  function aviso(msg, ok) {
+    try {
+      var velho = document.getElementById('pesqprecos-aviso'); if (velho) velho.remove();
+      var d = document.createElement('div'); d.id = 'pesqprecos-aviso'; d.setAttribute('role', 'status');
+      d.style.cssText = 'position:fixed;top:16px;right:16px;max-width:360px;z-index:2147483647;padding:12px 16px;border-radius:8px;white-space:pre-line;font:14px/1.45 system-ui,Arial,sans-serif;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35);background:' + (ok ? '#166534' : '#991b1b');
+      d.textContent = msg; document.body.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.remove(); }, ok ? 7000 : 10000);
+    } catch (e) { alert(msg); }
+  }
   try {
     var host = location.hostname;
     var loja = /(^|\.)drogasil\.com\.br$/.test(host) ? 'Drogasil' : /(^|\.)paguemenos\.com\.br$/.test(host) ? 'Pague Menos' : null;
-    if (!loja) { alert('Abra a página de um produto da Drogasil ou da Pague Menos e clique de novo.'); return; }
+    if (!loja) { aviso('Abra a página de um produto da Drogasil ou da Pague Menos e clique de novo.', false); return; }
     var h1 = document.querySelector('h1');
     var titulo = (h1 ? h1.innerText : document.title).replace(/\s+/g, ' ').trim();
     var dinheiro = function (s) {
       var m = String(s).replace(/\s+/g, ' ').match(/R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})/);
       return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null;
     };
+    var brl = function (n) { return 'R$ ' + Number(n).toFixed(2).replace('.', ','); };
     var preco = null;
     if (loja === 'Pague Menos') {
       var ld = document.querySelectorAll('script[type="application/ld+json"]');
@@ -42,7 +52,7 @@
         }
       }
     }
-    if (!(preco > 0)) { alert('Não encontrei o preço nesta página. Confira se é a página de um produto. Se ele estiver sem estoque, lance na tela Importar com "sem estoque".'); return; }
+    if (!(preco > 0)) { aviso('Não encontrei o preço nesta página. Confira se é a página de um produto. Se ele estiver sem estoque, lance na tela Importar com "sem estoque".', false); return; }
     var corpo = document.body.innerText || '';
     var q = null, v = null, m;
     m = corpo.match(/leve\s*(\d+)\s*(?:e\s*)?pague\s*R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})\s*cada/i);
@@ -51,7 +61,26 @@
     var cabeca = (document.body.innerText || '').slice(0, 4000);
     var cm = cabeca.match(/\b\d{5}-\d{3}\b/);
     var carga = { l: loja, t: titulo, p: preco, q: q, v: v, c: cm ? cm[0] : null, u: location.origin + location.pathname };
-    var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(carga))));
-    window.open(APP + '#captura=' + encodeURIComponent(b64), 'pesqprecos');
-  } catch (e) { alert('Não foi possível capturar: ' + e.message); }
+    var resumo = loja + ' · ' + brl(preco) + (q && v ? ' (leve ' + q + ' a ' + brl(v) + ' cada)' : '');
+    var curto = titulo.length > 70 ? titulo.slice(0, 67) + '…' : titulo;
+    /* Plano B: se o envio direto falhar (rede, bloqueio da página), abre o app com a captura. */
+    var planoB = function () {
+      aviso('Não consegui enviar direto. Abrindo o app com a captura…', false);
+      var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(carga))));
+      window.open(APP + '#captura=' + encodeURIComponent(b64), 'pesqprecos');
+    };
+    fetch(SB + '/rest/v1/rpc/receber_captura', {
+      method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json', 'Content-Profile': 'precos' },
+      body: JSON.stringify({ p_token: TOKEN, p: carga })
+    }).then(function (r) {
+      return r.json().then(function (j) { return j; }, function () { return {}; });
+    }).then(function (j) {
+      if (j && j.ok === true) aviso('✔ Capturado: ' + resumo + '\n' + curto + '\nNa fila do app: ' + j.fila + '. Abra o app (Importar) para conferir.', true);
+      else if (j && j.erro === 'codigo') aviso('O código deste favorito não vale mais. Apague o favorito e instale de novo pela tela Importar do app.', false);
+      else if (j && j.erro === 'fila_cheia') aviso('A fila do app está cheia (300). Abra o app, confira e descarte as capturas.', false);
+      else if (j && j.erro === 'dados') aviso('O app recusou esta captura (dados inválidos): ' + resumo, false);
+      else planoB();
+    }).catch(planoB);
+  } catch (e) { aviso('Não foi possível capturar: ' + e.message, false); }
 })();
