@@ -20,7 +20,7 @@ App web (PWA) que mostra **qual loja está com o menor preço** de cada produto,
 - **Comparador:** melhor preço por unidade de cada produto ou grupo, com ranking por loja, promoções do tipo *leve mais, pague menos* e histórico de cada item.
 - **Grupos de equivalência:** reúne marca e genérico (com selo *Genérico de…* e nome original) e compara o grupo inteiro.
 - **Painel:** quem vence mais, quanto cada loja custa a mais, onde a escolha da loja mais compensa e a evolução dos preços no tempo.
-- **Pesquisar:** mostra o que está desatualizado e ajuda a planejar a próxima pesquisa de preços.
+- **Pesquisar:** mostra o que está desatualizado e ajuda a planejar a próxima pesquisa de preços. O **Pedido de pesquisa** monta, com um toque, o texto com os itens vencidos (mais de 30 dias) e os produtos novos, pronto para copiar.
 - **Lançar e Importar:** registro manual por loja ou em lote (texto com colunas separadas por `;`), com conferência antes de gravar.
 - **Cópia de segurança:** histórico em planilha (CSV, com unidade e coleção) e cópia completa (JSON).
 - **Sinais de qualidade:** preço mais de 30% fora da mediana (⚠), preço com mais de 90 dias (desatualizado) e *sem estoque*.

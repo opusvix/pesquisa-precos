@@ -153,3 +153,6 @@ td.pi.nd span{font-style:italic}
 .uns{display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-bottom:.5rem}
 .campo select#nctipo{max-width:100%}
 @media (max-width:560px){.colbar .sub{display:none}.colbar select{max-width:100%;flex:1}}
+.ppedido{margin:.6rem 0 1rem}
+.ppedido textarea,.ppedido input{width:100%;box-sizing:border-box}
+.ptexto{margin-top:.6rem;font:.8rem/1.4 ui-monospace,Consolas,monospace}

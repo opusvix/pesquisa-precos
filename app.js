@@ -9,7 +9,7 @@ const CKEY = NS + '.cache.v2';
 const CLKEY = NS + '.colecao.v1';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
-const VERSAO = '13 · 14/12/2026';
+const VERSAO = '14 · 22/12/2026';
 (() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
@@ -444,9 +444,33 @@ function telaPainel() {
 
 /* ---------- pesquisar hoje ---------- */
 const PKEY = NS + '.pesq.v1';
-let pesqSel = new Set((lerJSON(PKEY) || {}).sel || []);
+const DIAS_PEDIDO = 30;
+const _pq = lerJSON(PKEY) || {};
+let pesqSel = new Set(_pq.sel || []);
+let pesqExtra = _pq.extra || '';
+let pesqCep = _pq.cep || '';
+let pedidoTxt = '', pedidoMsg = '';
 let pesqBusca = '';
-const salvarPesq = () => gravarJSON(PKEY, { sel: [...pesqSel] });
+const salvarPesq = () => gravarJSON(PKEY, { sel: [...pesqSel], extra: pesqExtra, cep: pesqCep });
+function textoPedido() {
+  const col = colAtual(), pf = P();
+  const sel = comparaveis().filter(c => pesqSel.has(c.id));
+  const extras = pesqExtra.split('\n').map(x => x.trim()).filter(Boolean);
+  const bl = sel.map(c => {
+    const its = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd).map(it => '   - ' + nomeDose(it) + ' (' + qtdLongo(it) + ')').join('\n');
+    const a = idadeComp(c);
+    const idade = a.maior === null ? 'sem preço lançado' : 'preço mais antigo: há ' + a.maior + ' dias';
+    return '* ' + c.nome + ' [' + idade + ']\n' + its;
+  }).join('\n');
+  return 'PEDIDO DE PESQUISA DE PREÇOS\n' +
+    'Coleção: ' + col.nome + '\n' +
+    'Data do pedido: ' + new Date().toLocaleDateString('pt-BR') + '\n' +
+    (pesqCep.trim() ? 'CEP: ' + pesqCep.trim() + '\n' : '') +
+    'Lojas: ' + (dados.lojas.map(l => l.nome).join(', ') || '(nenhuma)') + '\n\n' +
+    'Pesquisar o preço de prateleira (sem frete e sem desconto de fidelidade) de cada ' + pf.produto.toLowerCase() + ' abaixo, em cada loja, e devolver no formato da tela Importar do app.\n\n' +
+    (sel.length ? pf.Produtos + ' a atualizar:\n' + bl + '\n\n' : '') +
+    (extras.length ? 'Produtos novos (não cadastrados ainda):\n' + extras.map(x => '* ' + x).join('\n') + '\n' : '');
+}
 function idadeComp(c) {
   let maior = null, sem = 0, total = 0;
   for (const it of c.itens) for (const l of dados.lojas) {
@@ -479,6 +503,7 @@ function telaPesquisar() {
   }).join('');
   const lojasOrd = dados.lojas;
   const escolhidos = todos.filter(c => pesqSel.has(c.id));
+  const nVenc = todos.filter(c => { const a = idadeComp(c); return a.maior === null || a.sem || a.maior > DIAS_PEDIDO; }).length;
   const blocos = escolhidos.map(c => {
     const itens = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd);
     return `<div class="card pbloco"><h3>${esc(c.nome)}</h3><div class="tw"><table><thead><tr><th>Item</th>${lojasOrd.map(l => `<th>${esc(l.nome)}</th>`).join('')}</tr></thead><tbody>
@@ -489,7 +514,15 @@ function telaPesquisar() {
   return `<h2>Pesquisar hoje</h2>
     <p class="nota">Marque um ou mais itens para pesquisar. Abaixo aparece, por loja, o preço atual e há quanto tempo ele foi lançado, para você ver o que falta conferir.</p>
     <input class="busca" id="pbusca" type="search" placeholder="Filtrar a lista de ${esc(P().produtos)}" value="${esc(pesqBusca)}" aria-label="Filtrar ${esc(P().produtos)}">
-    <div class="acoes pacoes"><button class="btn" id="pantigos">Marcar os 5 mais desatualizados</button><button class="btn" id="pvis">Marcar todos da lista</button><button class="btn" id="plimpar">Limpar seleção</button><span class="sub">${escolhidos.length} selecionado${escolhidos.length === 1 ? '' : 's'}</span></div>
+    <div class="acoes pacoes"><button class="btn" id="pvenc">Marcar os com mais de ${DIAS_PEDIDO} dias (${nVenc})</button><button class="btn" id="pantigos">Marcar os 5 mais desatualizados</button><button class="btn" id="pvis">Marcar todos da lista</button><button class="btn" id="plimpar">Limpar seleção</button><span class="sub">${escolhidos.length} selecionado${escolhidos.length === 1 ? '' : 's'}</span></div>
+    <div class="card ppedido"><h3>Pedido de pesquisa</h3>
+      <p class="nota">Monta um texto com o que está marcado acima e os ${esc(P().produtos)} novos que você digitar. Copie e cole na conversa com o Claude para ele pesquisar nas lojas.</p>
+      <div class="campo"><label for="pextra">Adicionar ${esc(P().produto.toLowerCase())} novo (um por linha: nome, dosagem, quantidade)</label><textarea id="pextra" rows="3" placeholder="Ex.: Losartana 50 mg, 30 comprimidos">${esc(pesqExtra)}</textarea></div>
+      <div class="campo"><label for="pcep">CEP para a pesquisa (opcional)</label><input id="pcep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" value="${esc(pesqCep)}"></div>
+      <div class="acoes"><button class="btn pri" id="pcopiar">Copiar pedido</button></div>
+      ${pedidoMsg ? `<p class="nota" role="status">${esc(pedidoMsg)}</p>` : ''}
+      ${pedidoTxt ? `<textarea id="ptexto" class="ptexto" rows="10" readonly>${esc(pedidoTxt)}</textarea>` : ''}
+    </div>
     <div class="plista">${linhas || '<div class="vazio">Nada encontrado.</div>'}</div>
     ${escolhidos.length ? `<h3 class="ptit">Lista para pesquisar</h3>${blocos}${lancar}<p class="nota">Verde: lançado hoje. Vermelho: mais de ${DIAS_VELHO} dias ou sem preço. A seleção fica guardada neste aparelho.</p>` : '<div class="vazio">Nada marcado ainda.</div>'}`;
 }
@@ -907,14 +940,29 @@ function ligar() {
   /* pesquisar */
   const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
   document.querySelectorAll('.pck').forEach(c => c.addEventListener('change', e => {
-    e.target.checked ? pesqSel.add(e.target.dataset.id) : pesqSel.delete(e.target.dataset.id); salvarPesq(); rerender();
+    e.target.checked ? pesqSel.add(e.target.dataset.id) : pesqSel.delete(e.target.dataset.id); pedidoTxt = ''; pedidoMsg = ''; salvarPesq(); rerender();
   }));
   const pb = el('#pbusca');
   if (pb) pb.addEventListener('input', e => {
     pesqBusca = e.target.value; const pos = e.target.selectionStart; render();
     const n = el('#pbusca'); n.focus(); n.setSelectionRange(pos, pos);
   });
-  const pl = el('#plimpar'); if (pl) pl.onclick = () => { pesqSel.clear(); salvarPesq(); rerender(); };
+  const pl = el('#plimpar'); if (pl) pl.onclick = () => { pesqSel.clear(); pedidoTxt = ''; pedidoMsg = ''; salvarPesq(); rerender(); };
+  const pex = el('#pextra'); if (pex) pex.addEventListener('input', e => { pesqExtra = e.target.value; salvarPesq(); });
+  const pcp = el('#pcep'); if (pcp) pcp.addEventListener('input', e => { pesqCep = e.target.value; salvarPesq(); });
+  const pvc = el('#pvenc'); if (pvc) pvc.onclick = () => {
+    pesqSel = new Set(comparaveis().filter(c => { const a = idadeComp(c); return a.maior === null || a.sem || a.maior > DIAS_PEDIDO; }).map(c => c.id));
+    pedidoTxt = ''; pedidoMsg = ''; salvarPesq(); rerender();
+  };
+  const pcc = el('#pcopiar'); if (pcc) pcc.onclick = async () => {
+    if (!pesqSel.size && !pesqExtra.trim()) { pedidoMsg = 'Marque algum item ou digite um produto novo.'; pedidoTxt = ''; rerender(); return; }
+    pedidoTxt = textoPedido();
+    let ok = false;
+    try { await navigator.clipboard.writeText(pedidoTxt); ok = true; } catch (e) { /* cai para a caixa de texto */ }
+    pedidoMsg = ok ? 'Pedido copiado. Cole na conversa com o Claude.' : 'Selecione o texto abaixo e copie.';
+    rerender();
+    const t = el('#ptexto'); if (t && !ok) { t.focus(); t.select(); }
+  };
   const pv = el('#pvis'); if (pv) pv.onclick = () => {
     const q = norm(pesqBusca);
     comparaveis().filter(c => !q || norm(c.nome + ' ' + c.itens.map(i => i.nome).join(' ')).includes(q)).forEach(c => pesqSel.add(c.id));
@@ -922,7 +970,7 @@ function ligar() {
   };
   const pa = el('#pantigos'); if (pa) pa.onclick = () => {
     const ord = comparaveis().map(c => { const a = idadeComp(c); return { c, k: (a.sem ? 100000 : 0) + (a.maior === null ? 0 : a.maior) }; }).sort((x, y) => y.k - x.k).slice(0, 5);
-    pesqSel = new Set(ord.map(o => o.c.id)); salvarPesq(); rerender();
+    pesqSel = new Set(ord.map(o => o.c.id)); pedidoTxt = ''; pedidoMsg = ''; salvarPesq(); rerender();
   };
   document.querySelectorAll('[data-plancar]').forEach(b => b.onclick = () => { lancLoja = b.dataset.plancar; view = 'lancar'; window.scrollTo(0, 0); render(); });
 
