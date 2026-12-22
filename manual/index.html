@@ -59,7 +59,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
 </head>
 <body>
 <header class="capa"><div class="in">
-  <div class="sel">Manual de uso · versão 17 · 22/12/2026</div>
+  <div class="sel">Manual de uso · versão 18 · 22/12/2026</div>
   <h1>Pesquisa de Preços</h1>
   <p>Descubra, para cada produto, qual loja está com o menor preço, comparando sempre o <strong>preço por unidade</strong> (por comprimido, quilo, litro, metro ou peça, conforme o tipo de produto). Este manual explica cada tela, com imagens da versão de demonstração.</p>
   <div class="botoes"><a class="pri" href="../demo/">Testar a demonstração</a><a href="../">Abrir o app (com login)</a><a href="https://github.com/opusvix/pesquisa-precos">Código no GitHub</a></div>
@@ -266,6 +266,14 @@ Saúde Mais;Tensol;10;60;sem estoque</pre>
 <li>Leia a conferência. Cada linha mostra o <strong>preço atual → o novo</strong> e a variação. O sinal ⚠ marca variação de mais de 30%. Linhas com erro (item não cadastrado, por exemplo) aparecem em vermelho e <strong>são ignoradas</strong>.</li>
 <li>Se estiver tudo certo, toque em <strong>Importar N preços</strong>.</li>
 </ol>
+<h3>Atualizar preços das lojas (Pacheco, Indiana e Santa Lúcia)</h3>
+<p>No alto da tela Importar, o botão <strong>Atualizar agora</strong> consulta os sites da Pacheco, da Indiana e da Santa Lúcia e traz o preço de 1 caixa de cada produto cadastrado no mapa de fontes. Os preços entram na lista de conferência, já ligados aos itens, e <strong>nada é salvo até você clicar em Importar</strong>.</p>
+<ul>
+<li>A consulta leva cerca de 1 minuto. Ao terminar aparece o resumo: quantos preços vieram, quais produtos estão <em>sem estoque</em> (não são enviados) e quais deram <em>falha</em>.</li>
+<li>As promoções "leve mais, pague menos" <strong>não</strong> são lidas nessa coleta; para elas, use o favorito ou lance à mão.</li>
+<li>Produtos que a loja não vende (por exemplo, Rosucor na Indiana) simplesmente não aparecem.</li>
+<li>Só o usuário Chave pode usar o botão. Na demonstração ele não existe.</li>
+</ul>
 <h3>Capturar preço da Drogasil e da Pague Menos (favorito)</h3>
 <p>Essas duas lojas não permitem leitura automática. Por isso o app tem um <strong>favorito do navegador</strong> que lê o preço da página que você está vendo, com o seu CEP, e o envia para a <strong>fila de conferência</strong> do app. Não abre outra aba e você não precisa copiar nada para o Claude.</p>
 <ol>
