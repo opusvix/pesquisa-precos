@@ -59,7 +59,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
 </head>
 <body>
 <header class="capa"><div class="in">
-  <div class="sel">Manual de uso · versão 14 · 22/12/2026</div>
+  <div class="sel">Manual de uso · versão 15 · 22/12/2026</div>
   <h1>Pesquisa de Preços</h1>
   <p>Descubra, para cada produto, qual loja está com o menor preço, comparando sempre o <strong>preço por unidade</strong> (por comprimido, quilo, litro, metro ou peça, conforme o tipo de produto). Este manual explica cada tela, com imagens da versão de demonstração.</p>
   <div class="botoes"><a class="pri" href="../demo/">Testar a demonstração</a><a href="../">Abrir o app (com login)</a><a href="https://github.com/opusvix/pesquisa-precos">Código no GitHub</a></div>
@@ -266,6 +266,15 @@ Saúde Mais;Tensol;10;60;sem estoque</pre>
 <li>Leia a conferência. Cada linha mostra o <strong>preço atual → o novo</strong> e a variação. O sinal ⚠ marca variação de mais de 30%. Linhas com erro (item não cadastrado, por exemplo) aparecem em vermelho e <strong>são ignoradas</strong>.</li>
 <li>Se estiver tudo certo, toque em <strong>Importar N preços</strong>.</li>
 </ol>
+<h3>Capturar preço da Drogasil e da Pague Menos (favorito)</h3>
+<p>Essas duas lojas não permitem leitura automática. Por isso o app tem um <strong>favorito do navegador</strong> que lê o preço da página que você está vendo, com o seu CEP, e o traz para cá. Você não precisa mais copiar o pedido para o Claude.</p>
+<ol>
+<li><strong>Instale uma vez:</strong> na tela Importar, abra o cartão <em>Capturar preço da Drogasil e da Pague Menos</em>, mostre a barra de favoritos do navegador (no Chrome, Ctrl+Shift+B) e <strong>arraste</strong> o botão <em>Capturar preço</em> para ela.</li>
+<li>Abra no site da loja a página de um produto, com o seu CEP já escolhido, e <strong>clique no favorito</strong>. Cada tamanho (30, 60, 90) é uma página.</li>
+<li>O app abre na tela Importar com a captura na lista e a conferência pronta. O preço e a promoção “Leve 2” vêm junto. Repita para as outras páginas: as capturas se acumulam.</li>
+<li>Confira, escolha <strong>Importar</strong> e pronto.</li>
+</ol>
+<div class="aviso"><b>Confira o CEP</b>Se o CEP lido na página for diferente do CEP da pesquisa (campo da tela Pesquisar), o app avisa, porque o preço pode variar. O produto precisa estar cadastrado com o mesmo nome, dosagem e quantidade. Se o site mudar o layout, o favorito pode parar de achar o preço, e ele avisa na hora: nesse caso, use a lista normal acima.</div>
 <div class="aviso"><b>Cuidado com a promoção “a partir de”</b>Alguns sites mostram o menor preço possível, só válido com desconto do laboratório ou cadastro. O app guarda o preço de prateleira: nesses casos, importe somente o valor que qualquer cliente paga.</div>
 </section>
 
